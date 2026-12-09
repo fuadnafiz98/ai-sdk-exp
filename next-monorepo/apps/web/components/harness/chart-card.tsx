@@ -77,12 +77,20 @@ function ScatterTip({
   )
 }
 
+// The spec comes from the model, so only plain color values reach CSS.
+const SAFE_COLOR =
+  /^(#[0-9a-f]{3,8}|[a-z]+|(rgba?|hsla?|oklch|oklab)\([\d\s.,%/+-]+\))$/i
+
 export function ChartCard({ spec }: { spec: ChartSpec }) {
-  const config = Object.fromEntries(
+  const colors = new Map(
     spec.series.map((s, i) => [
       s.key,
-      { label: s.label ?? s.key, color: s.color ?? `var(--chart-${(i % 5) + 1})` },
+      s.color && SAFE_COLOR.test(s.color) ? s.color : `var(--chart-${(i % 5) + 1})`,
     ])
+  )
+  const colorOf = (s: { key: string }) => colors.get(s.key)
+  const config = Object.fromEntries(
+    spec.series.map((s) => [s.key, { label: s.label ?? s.key, color: colorOf(s) }])
   ) satisfies ChartConfig
   const highlight = new Set(spec.highlight ?? [])
   const axisLabel = (value?: string | null) =>
@@ -141,7 +149,7 @@ export function ChartCard({ spec }: { spec: ChartSpec }) {
               key={s.key}
               name={s.label ?? s.key}
               data={points.filter((p) => !highlight.has(p.__index))}
-              fill={`var(--color-${s.key})`}
+              fill={colorOf(s)}
               fillOpacity={highlight.size > 0 ? 0.6 : 0.9}
             />,
             highlight.size > 0 ? (
@@ -150,7 +158,7 @@ export function ChartCard({ spec }: { spec: ChartSpec }) {
                 name={`${s.label ?? s.key} (highlighted)`}
                 legendType="none"
                 data={points.filter((p) => highlight.has(p.__index))}
-                fill={`var(--color-${s.key})`}
+                fill={colorOf(s)}
                 stroke="var(--foreground)"
                 strokeWidth={1.5}
               />
@@ -168,7 +176,7 @@ export function ChartCard({ spec }: { spec: ChartSpec }) {
         <ChartTooltip content={<ChartTooltipContent />} />
         {legend}
         {spec.series.map((s) => (
-          <Bar key={s.key} dataKey={s.key} fill={`var(--color-${s.key})`} radius={4} />
+          <Bar key={s.key} dataKey={s.key} fill={colorOf(s)} radius={4} />
         ))}
       </BarChart>
     )
@@ -185,9 +193,9 @@ export function ChartCard({ spec }: { spec: ChartSpec }) {
             key={s.key}
             dataKey={s.key}
             type="monotone"
-            fill={`var(--color-${s.key})`}
+            fill={colorOf(s)}
             fillOpacity={0.3}
-            stroke={`var(--color-${s.key})`}
+            stroke={colorOf(s)}
           />
         ))}
       </AreaChart>
@@ -205,7 +213,7 @@ export function ChartCard({ spec }: { spec: ChartSpec }) {
             key={s.key}
             dataKey={s.key}
             type="monotone"
-            stroke={`var(--color-${s.key})`}
+            stroke={colorOf(s)}
             strokeWidth={2}
             dot={spec.data.length <= 40}
           />

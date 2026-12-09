@@ -11,6 +11,22 @@ const PASS_HEADERS = [
   "x-content-type-options",
 ]
 
+// Hosts this app is served on. A DNS-rebinding page arrives with its own
+// host name, so anything else is refused.
+const ALLOWED_HOSTS = (
+  process.env.ALLOWED_HOSTS ?? "localhost,127.0.0.1,[::1]"
+).split(",")
+
+function foreignHost(request: Request) {
+  const host = request.headers.get("host")
+  if (!host) return true
+  try {
+    return !ALLOWED_HOSTS.includes(new URL(`http://${host}`).hostname)
+  } catch {
+    return true
+  }
+}
+
 // Only this app's own pages may call the API (CSRF guard).
 function crossSite(request: Request) {
   const site = request.headers.get("sec-fetch-site")
@@ -23,7 +39,7 @@ async function proxy(
   request: Request,
   { params }: { params: Promise<{ path: string[] }> }
 ) {
-  if (crossSite(request)) {
+  if (foreignHost(request) || crossSite(request)) {
     return Response.json(
       { detail: "Cross-origin requests are not allowed" },
       { status: 403 }

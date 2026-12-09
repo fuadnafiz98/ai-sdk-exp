@@ -131,6 +131,9 @@ section in the same change.
 - `apps/agent/.data/` holds chats and workspaces; it is git-ignored.
 - `HARNESS_ALLOW_AUTO_APPROVE=1` lets the UI run shell commands on the host
   without asking. Leave it off unless you accept that risk.
+- Both servers only answer to local host names (DNS-rebinding guard). To serve
+  on another host, set `ALLOWED_HOSTS` for the web app and
+  `HARNESS_ALLOWED_HOSTS` for the agent.
 - Opus 5.5 always thinks; the harness maps effort "off" to "low" for it
   (`ModelInfo.always_thinks`).
 - `next dev` rewrites `next-monorepo/AGENTS.md`; read the Next.js docs in

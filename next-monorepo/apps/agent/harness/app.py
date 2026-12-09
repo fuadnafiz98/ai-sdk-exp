@@ -7,6 +7,7 @@ import contextlib
 import dataclasses
 import json
 import logging
+import os
 import shutil
 import time
 import urllib.parse
@@ -17,6 +18,7 @@ from typing import Any, Literal
 import ai
 import dotenv
 import fastapi
+import fastapi.middleware.trustedhost
 import fastapi.responses
 import pydantic
 from ai.types.usage import Usage
@@ -37,6 +39,13 @@ log = logging.getLogger("harness")
 inbound_messages._normalize_tool_result = lambda output: output
 
 app = fastapi.FastAPI(title="Agent Harness")
+# A DNS-rebinding page reaches this port under its own host name.
+app.add_middleware(
+    fastapi.middleware.trustedhost.TrustedHostMiddleware,
+    allowed_hosts=os.environ.get(
+        "HARNESS_ALLOWED_HOSTS", "127.0.0.1,localhost,[::1]"
+    ).split(","),
+)
 
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 

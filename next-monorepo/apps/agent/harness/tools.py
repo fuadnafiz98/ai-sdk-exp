@@ -32,16 +32,18 @@ SECRET_ENV = re.compile(r"KEY|TOKEN|SECRET|PASSWORD", re.IGNORECASE)
 MAX_REDIRECTS = 5
 
 
-async def _check_public_url(url: httpx.URL) -> None:
+async def _check_public_url(url: httpx.URL) -> str | None:
     """Refuse URLs that resolve to loopback, private or other non-public IPs.
 
     Stops fetch_url from reaching the backend itself, the LAN or cloud
     metadata endpoints. Set HARNESS_ALLOW_PRIVATE_FETCH=1 to turn it off.
+    Returns the checked address, so the request can connect to it and not
+    to whatever a second DNS lookup returns.
     """
     if url.scheme not in ("http", "https") or not url.host:
         raise ValueError("Only http(s) URLs are supported")
     if os.environ.get("HARNESS_ALLOW_PRIVATE_FETCH") == "1":
-        return
+        return None
     port = url.port or (443 if url.scheme == "https" else 80)
     try:
         infos = await asyncio.get_running_loop().getaddrinfo(
@@ -56,6 +58,7 @@ async def _check_public_url(url: httpx.URL) -> None:
                 f"Refusing to fetch {url.host}: it resolves to a non-public "
                 f"address ({address})"
             )
+    return str(infos[0][4][0]).split("%")[0]
 
 
 class ChartSeries(pydantic.BaseModel):
@@ -403,9 +406,16 @@ def build_tools(
         async with httpx.AsyncClient(follow_redirects=False, timeout=20) as client:
             # Follow redirects by hand so every hop is checked.
             for _ in range(MAX_REDIRECTS + 1):
-                await _check_public_url(target)
+                address = await _check_public_url(target)
+                headers = {"User-Agent": "agent-harness/0.1"}
+                extensions = {}
+                request_url = target
+                if address:
+                    request_url = target.copy_with(host=address)
+                    headers["Host"] = target.netloc.decode()
+                    extensions["sni_hostname"] = target.host
                 response = await client.get(
-                    target, headers={"User-Agent": "agent-harness/0.1"}
+                    request_url, headers=headers, extensions=extensions
                 )
                 if not response.is_redirect:
                     break
@@ -418,7 +428,7 @@ def build_tools(
             title, text = _html_to_text(body)
         else:
             title, text = "", body
-        return {"url": str(response.url), "title": title, "content": _clip(text)}
+        return {"url": str(target), "title": title, "content": _clip(text)}
 
     read_only = [list_files, read_file, search_files, fetch_url]
 
