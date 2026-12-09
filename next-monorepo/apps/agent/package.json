@@ -1,0 +1,12 @@
+{
+  "name": "agent",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "dev": "uv run uvicorn harness.app:app --reload --port ${AGENT_PORT:-8787} --reload-exclude '.data/*'",
+    "start": "uv run uvicorn harness.app:app --port ${AGENT_PORT:-8787}",
+    "lint": "uv run ruff check . && uv run ruff format --check .",
+    "format": "uv run ruff format .",
+    "test": "uv run pytest -q"
+  }
+}

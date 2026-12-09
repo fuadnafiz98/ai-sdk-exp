@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI SDK parity map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical comparison read by an engineer deciding what to build
+   IDEA a metro map: each area is a line, each feature a station, Python's gaps are closed stations
+   PICTURE per-area lines of stations, coloured by Python's status against TypeScript
+   COLOUR white, ink black, line colours red/blue/amber/green for status; night #0e1116
+   TYPE Figtree 800 for titles and numbers, Figtree 400 body
+   LAYOUT title + finding across the top, the station map full width, then the filterable table and build order */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#e9edf2);--mute:light-dark(#5b6470,#9aa4b1);--rule:light-dark(#e3e6ea,#262c35);--panel:light-dark(#f6f7f9,#151a21);--ok:#00a05a;--part:#ffb400;--miss:#e6261f;--ahead:#0a5cff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.4vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance;max-width:22ch}
+h2{font-weight:800;font-size:26px;letter-spacing:-.01em;margin:0 0 6px}
+.lede{font-size:17px;max-width:68ch;margin:0;color:var(--ink)}
+.sub{color:var(--mute);font-size:14px;margin:6px 0 0}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin-top:26px}
+.fig1{border-top:4px solid var(--c);padding-top:8px}
+.fig1 b{display:block;font-weight:800;font-size:clamp(30px,3.4vw,40px);line-height:1;font-variant-numeric:tabular-nums}
+.fig1 span{font-size:14px;color:var(--mute)}
+.map{display:flex;flex-direction:column;gap:18px;margin-top:8px}
+.line{display:grid;grid-template-columns:9.5em minmax(0,1fr) 5.5em;align-items:center;gap:14px}
+.line .nm{font-weight:800;font-size:15px}
+.line .sc{text-align:right;font-size:14px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.track{position:relative;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px 0}
+.track::before{content:"";position:absolute;left:8px;right:8px;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:var(--rule)}
+.st{position:relative;width:18px;height:18px;border-radius:50%;background:var(--bg);border:4px solid var(--c);flex:none;cursor:pointer;padding:0}
+.st[data-s=N]{background:var(--c)}
+.st:focus-visible{outline:3px solid var(--ahead);outline-offset:2px}
+.tip{min-height:48px;margin-top:14px;padding:10px 14px;border-left:4px solid var(--ahead);background:var(--panel);font-size:15px}
+.legend{display:flex;flex-wrap:wrap;gap:14px 22px;font-size:14px;color:var(--mute);margin-top:16px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:50%;border:4px solid var(--c);vertical-align:-2px;margin-right:6px}
+.legend i.f{background:var(--c)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+.bar button,.bar input{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:22px;cursor:pointer}
+.bar button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar input{flex:1 1 14em;font-size:16px;border-radius:8px;cursor:text}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:8px 10px;border-bottom:2px solid var(--ink)}
+td{padding:10px;border-bottom:1px solid var(--rule);vertical-align:top}
+td small{display:block;color:var(--mute);font-size:13px}
+.pill{display:inline-block;font-weight:800;font-size:13px;padding:2px 9px;border-radius:10px;white-space:nowrap;color:#fff;background:var(--c)}
+.pill.ahead{background:var(--ahead)}
+.s{white-space:nowrap;font-weight:600}
+.s::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--c)}
+.empty{padding:20px;color:var(--mute)}
+.plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:12px 28px;padding:0;margin:14px 0 0;list-style:none;counter-reset:n}
+.plan li{border-top:2px solid var(--ink);padding-top:10px}
+.plan b{display:block;font-weight:800}
+.plan em{font-style:normal;font-weight:800;font-size:13px;color:#fff;background:var(--c);padding:1px 8px;border-radius:9px;margin-right:6px}
+.foot{font-size:13px;color:var(--mute);border-top:1px solid var(--rule)}
+@media(max-width:600px){.line{grid-template-columns:minmax(0,1fr) auto}.line .track{grid-column:1/-1;grid-row:2}.st{width:15px;height:15px;border-width:3px}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}}
+</style>
+</head>
+<body>
+<header class="band">
+<div class="wrap">
+<h1>Python matches TypeScript on human-in-the-loop, but trails on loop safety and durable state</h1>
+<p class="lede">Feature-by-feature map of the Vercel AI SDK's agent and harness features: TypeScript <b>ai@7.1.1</b> against the Python <b>ai</b> clone (public beta), with LangGraph for reference.</p>
+<p class="sub">Compared 2026-12-07 from source and bundled docs. The LangGraph column is from general knowledge, not re-checked.</p>
+<div class="figs" id="figs"></div>
+</div>
+</header>
+
+<section class="band" style="padding-top:0">
+<div class="wrap">
+<h2>Python's status, station by station</h2>
+<p class="sub">Each line is an area; each station a feature. Select a station for details.</p>
+<div class="map" id="map"></div>
+<div class="tip" id="tip" aria-live="polite">Select a station to see what TypeScript and Python have.</div>
+<div class="legend">
+<span><i style="--c:var(--ok)"></i>Python has it</span>
+<span><i style="--c:var(--ahead)"></i>Python ahead of TypeScript</span>
+<span><i style="--c:var(--part)"></i>Partial or experimental</span>
+<span><i class="f" style="--c:var(--miss)"></i>Missing in Python</span>
+</div>
+</div>
+</section>
+
+<section class="band" style="background:var(--panel)">
+<div class="wrap">
+<h2>Build order to run Python in production</h2>
+<ol class="plan">
+<li><em style="--c:var(--miss)">P0</em><b>Loop safety</b>A stop_when argument with a default step cap; step and tool timeouts; automatic retries with backoff.</li>
+<li><em style="--c:var(--part)">P1</em><b>prepare_step and callbacks</b>Per-step control without overriding loop(), plus prune_messages for compaction.</li>
+<li><em style="--c:var(--part)">P1</em><b>Repair and strict tools</b>Tool-call repair and strict schemas, which matter most on OpenRouter and open-weight models.</li>
+<li><em style="--c:var(--part)">P1</em><b>Durable state</b>A checkpointer interface (Postgres, Redis) on top of DurableAgent and hook replay, plus resumable streams. This is the main gap against LangGraph.</li>
+<li><em style="--c:var(--part)">P1</em><b>Full MCP</b>Resources, prompts, OAuth and retries.</li>
+<li><em style="--c:var(--part)">P1</em><b>Middleware and sandbox</b>Guardrails, caching and logging wrappers; a sandbox interface and permission modes before shipping code execution.</li>
+</ol>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Every feature</h2>
+<div class="bar" id="areas" role="group" aria-label="Area"></div>
+<div class="bar">
+<button id="gaps" aria-pressed="false">Python gaps only</button>
+<input id="q" type="search" placeholder="Search features" aria-label="Search features">
+</div>
+<div class="scroll"><table class="stack"><thead><tr><th>Feature</th><th>TypeScript</th><th>Python</th><th>LangGraph</th><th>Priority</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+</section>
+
+<footer class="band foot"><div class="wrap">Sources: <code>node_modules/ai/docs</code> and type declarations for TypeScript; <code>ai-python/src/ai</code> for Python. Each Python "missing" was confirmed by searching the source (max_steps, stop_when, prepare_step, middleware, max_retries, resumable, list_resources, elicitation, runtime_context: zero hits). Full write-up: docs/ai-sdk-ts-vs-python.md.</div></footer>
+
+<script>
+{
+const R=[["Loop","Agent class","Y","ToolLoopAgent","Y","ai.Agent + agent.run()","Y",""],["Loop","Custom loop","P","manual loop over generateText","Y","override Agent.loop()","Y","ahead"],["Loop","Step limit / default cap","Y","stopWhen, default isStepCount(20)","N","loop runs while the model calls tools","Y","P0"],["Loop","Stop conditions + stoppedBy","Y","isStepCount, hasToolCall, isLoopFinished","N","override loop() yourself","Y","P0"],["Loop","Per-step control","Y","prepareStep","N","override loop()","Y","P1"],["Loop","Lifecycle callbacks","Y","onStepStart/End, onToolExecution…, onEnd","P","event stream + telemetry spans","Y","P2"],["Loop","Typed call options","Y","callOptionsSchema + prepareCall","N","—","P","P2"],["Loop","Runtime / tool context","Y","runtimeContext, toolsContext","P","current_agent(), current_tool_call()","Y","P1"],["Loop","Steering mid-run","E","experimental_createSteering","N","external harness sessions only","P","P2"],["Loop","Timeouts (step / tool / chunk)","Y","timeout: total, step, tool, chunk","N","Gateway 300 s, MCP 30 s only","P","P0"],["Loop","Abort / cancel","Y","abortSignal, onAbort","Y","aclose(), cancel_hook, discard","Y",""],["Tools","Definition + schema","Y","tool() + zod / JSON Schema","Y","@ai.tool + pydantic","Y",""],["Tools","Streaming tool output","Y","async function* preliminary results","Y","async generators + aggregators","Y","ahead"],["Tools","Custom model output","Y","toModelOutput","Y","to_model_input","P",""],["Tools","Multimodal tool results","E","toModelOutput content parts","Y","ai.content_output(...)","P","ahead"],["Tools","Tool-call repair","Y","repairToolCall","P","history repair only","P","P1"],["Tools","Strict tool schemas","Y","strict: true","N","strict only for output_type","P","P1"],["Tools","Dynamic tools","Y","dynamicTool","P","MCP tools at runtime, no API","Y","P2"],["Tools","Active tools / tool choice","Y","activeTools, toolChoice, toolOrder","Y","ToolChoiceMode, ToolSelection","Y",""],["Tools","Tool concurrency control","Y","toolCallConcurrency","P","always concurrent","Y","P2"],["Tools","Tool search / deferred loading","Y","toolSearch + deferLoading","N","—","N","P2"],["Tools","Code mode","E","@ai-sdk/code-mode","N","—","N","P3"],["Tools","Tool drift detection","Y","fingerprintTools, detectToolDrift","N","—","N","P2"],["Tools","Provider built-in tools","Y","provider tools","Y","Anthropic, OpenAI, Gateway","P",""],["Tools","First-party bash / web-fetch","Y","@ai-sdk/tool-bash, tool-web-fetch","N","—","P","P2"],["Approval","Tool approval","Y","toolApproval","Y","require_approval=True","Y",""],["Approval","Typed pause for anything","P","client tools without execute","Y","ai.hook(label, payload=Model)","Y","ahead"],["Approval","Resume in a new process","Y","approval-response messages","Y","replay + cached tool results","Y",""],["Approval","\"Run blocked\" signal","N","—","Y","RunBlocked, stream.blocked","P","ahead"],["Approval","Signed approvals","E","experimental_toolApprovalSecret","N","—","N","P1"],["Approval","Policy-engine approvals","Y","@ai-sdk/policy-opa","N","—","N","P3"],["Approval","UI round trip","Y","addToolApprovalResponse","Y","to_messages, apply_approvals","P",""],["Multi-agent","Subagent as tool","Y","pattern: execute calls agent.stream","Y","SubAgentTool streams nested events","Y","ahead"],["Multi-agent","Parallel branches","P","Promise.all","Y","ai.yield_from(label=) + gather","Y",""],["Multi-agent","Hooks inside subagents","N","no approvals in subagents","Y","shared HookRegistry","Y","ahead"],["Multi-agent","Handoffs / supervisor / swarm","N","—","N","—","Y","P2"],["Harness","Coding CLIs as agents","E","HarnessAgent, 10 adapters","E","ai.external: Claude Code, Codex, Fx, Pi","N","P2"],["Harness","Sessions: detach / resume","Y","detach, suspendTurn, resumeFrom","P","resume=, pickling, interrupt()","N","P2"],["Harness","Sandbox interface","E","SandboxSession, Vercel Sandbox","N","Codex sandbox mode only","N","P1"],["Harness","Skills","Y","skills, uploadSkill","N","—","N","P2"],["Harness","Permission modes","Y","permissionMode","N","Claude Code runs bypassPermissions","N","P1"],["Harness","Your tools inside the CLI","Y","host tools","Y","local MCP bridge","N",""],["MCP","stdio + streamable HTTP","Y","createMCPClient","Y","get_stdio_tools, get_http_tools","Y",""],["MCP","SSE / WebMCP / custom transport","Y","sse, WebMCP, MCPTransport","N","—","P","P2"],["MCP","Resources, prompts, completions","Y","listResources, getPrompt, complete","N","—","P","P1"],["MCP","OAuth","Y","authProvider","N","static headers only","P","P1"],["MCP","Elicitation","Y","onElicitationRequest","N","—","N","P2"],["MCP","Retries on tool calls","Y","maxRetries","N","—","P","P1"],["State","Durable agent","Y","WorkflowAgent, Azure Durable Task","P","DurableAgent + Temporal / Workflows examples","Y","P1"],["State","Checkpoint / time travel","P","via WorkflowAgent","N","—","Y","P1"],["State","Resumable streams","Y","resumeStream + resumable-stream","N","—","Y","P1"],["State","Message persistence helpers","Y","validate, convert, server ids","Y","to_messages, to_ui_messages, use_random","Y",""],["State","Compaction","P","prepareStep + pruneMessages","P","server-side ContextManagementParams","P","P1"],["State","Long-term memory","P","memory tool + integrations","P","Anthropic memory tool","Y","P2"],["State","UI message stream","Y","full protocol, 6 transports","P","v1 out; no source / data emitters","P","P1"],["Production","Retries with backoff","Y","maxRetries, streamRetries","N","is_retryable flag only","Y","P0"],["Production","Model middleware","Y","wrapLanguageModel + 7 built-ins","N","—","P","P1"],["Production","Structured output","Y","Output.object + partial stream","P","output_type; no partial stream","Y","P2"],["Production","Telemetry / OTel","Y","OTel, devtools","Y","spans, OtelAdapter, durable handoff","Y",""],["Production","Cost tracking","P","gateway spend APIs","N","—","Y","P2"],["Production","Testing utilities","Y","mock models for every modality","Y","FakeModel scripted replays","P",""],["Production","Provider breadth","Y","~66 providers","P","4 classes + compatible models.dev","Y","P2"]];
+const L={Y:'Has it',P:'Partial',N:'Missing',E:'Experimental'};
+const C={Y:'var(--ok)',P:'var(--part)',N:'var(--miss)',E:'var(--part)'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const col=r=>r[7]==='ahead'?'var(--ahead)':C[r[4]];
+const areas=[...new Set(R.map(r=>r[0]))];
+const n=k=>R.filter(k).length;
+const figs=[
+ [n(r=>r[4]==='Y'),'features Python has','var(--ok)'],
+ [n(r=>r[7]==='ahead'),'where Python is ahead','var(--ahead)'],
+ [n(r=>r[4]==='N'),'missing in Python','var(--miss)'],
+ [n(r=>r[7]==='P0'),'P0 gaps to fix first','var(--miss)'],
+];
+document.getElementById('figs').innerHTML=figs.map(f=>'<div class="fig1" style="--c:'+f[2]+'"><b>'+f[0]+'</b><span>'+f[1]+' (of '+R.length+')</span></div>').join('');
+const map=document.getElementById('map'),tip=document.getElementById('tip');
+map.innerHTML=areas.map(a=>{
+ const rs=R.map((r,i)=>[r,i]).filter(x=>x[0][0]===a);
+ const ok=rs.filter(x=>x[0][4]==='Y').length;
+ return '<div class="line"><span class="nm">'+esc(a)+'</span><div class="track">'+rs.map(x=>'<button class="st" data-i="'+x[1]+'" data-s="'+x[0][4]+'" style="--c:'+col(x[0])+'" aria-label="'+esc(x[0][1])+': Python '+L[x[0][4]]+'"></button>').join('')+'</div><span class="sc">'+ok+' of '+rs.length+'</span></div>';
+}).join('');
+map.addEventListener('click',e=>{
+ const b=e.target.closest('.st');if(!b)return;const r=R[+b.dataset.i];
+ tip.innerHTML='<b>'+esc(r[1])+'</b> · TypeScript: '+L[r[2]]+' ('+esc(r[3])+') · Python: '+L[r[4]]+' ('+esc(r[5])+')'+(r[7]?' · <b>'+(r[7]==='ahead'?'Python ahead':esc(r[7]))+'</b>':'');
+});
+let area='All',gaps=false,q='';
+const ab=document.getElementById('areas');
+ab.innerHTML=['All',...areas].map(a=>'<button aria-pressed="'+(a==='All')+'" data-a="'+esc(a)+'">'+esc(a)+'</button>').join('');
+ab.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;area=b.dataset.a;for(const x of ab.children)x.setAttribute('aria-pressed',x===b);draw();});
+const gb=document.getElementById('gaps');
+gb.addEventListener('click',()=>{gaps=!gaps;gb.setAttribute('aria-pressed',gaps);draw();});
+document.getElementById('q').addEventListener('input',e=>{q=e.target.value.toLowerCase();draw();});
+const cell=(s,note)=>'<span class="s" style="--c:'+C[s]+'">'+L[s]+'</span><small>'+esc(note)+'</small>';
+const tb=document.getElementById('rows');
+function draw(){
+ const rs=R.filter(r=>(area==='All'||r[0]===area)&&(!gaps||r[4]!=='Y')&&(!q||(r[1]+' '+r[3]+' '+r[5]).toLowerCase().includes(q)));
+ tb.innerHTML=rs.length?rs.map(r=>'<tr><td><b>'+esc(r[1])+'</b><small>'+esc(r[0])+'</small></td><td>'+cell(r[2],r[3])+'</td><td>'+cell(r[4],r[5])+'</td><td><span class="s" style="--c:'+C[r[6]]+'">'+L[r[6]]+'</span></td><td>'+(r[7]?'<span class="pill'+(r[7]==='ahead'?' ahead':'')+'" style="--c:'+(r[7]==='P0'?'var(--miss)':r[7]==='P1'?'var(--part)':'var(--mute)')+'">'+(r[7]==='ahead'?'Python ahead':esc(r[7]))+'</span>':'')+'</td></tr>').join(''):'<tr><td colspan="5" class="empty">No features match.</td></tr>';
+}
+draw();
+}
+</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</body>
+</html>

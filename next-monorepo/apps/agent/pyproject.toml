@@ -1,0 +1,41 @@
+[project]
+name = "agent-harness"
+version = "0.1.0"
+description = "Agent harness backend built on the AI SDK for Python"
+requires-python = ">=3.12"
+dependencies = [
+    "ai[anthropic,openai]>=0.10.3",
+    "fastapi>=0.128.1",
+    "httpx>=0.28",
+    "numpy>=2.0",
+    "openpyxl>=3.1",
+    "pandas>=2.2",
+    "scikit-learn>=1.5",
+    "scipy>=1.13",
+    "python-dotenv>=1.2.1",
+    "uvicorn[standard]>=0.35",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+ai = { path = "../../../ai-python-fork", editable = true }
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+extend-select = ["B", "I", "UP", "RUF", "ASYNC"]

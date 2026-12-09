@@ -1,0 +1,3 @@
+[submodule "ai-python-fork"]
+	path = ai-python-fork
+	url = https://github.com/fuadnafiz98/ai-python.git

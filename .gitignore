@@ -1,0 +1,4 @@
+.DS_Store
+ai-python/
+.git-backups/
+__pycache__/
