@@ -78,8 +78,9 @@ Checks:
 
 - **Plan:** 24 of 27 PRs done, 1 partial (MCP elicitation), 1 deferred (sandbox
   tools and permission modes in `ai.harness`, waiting on upstream PR #341),
-  1 won't do (per-provider effort clamping). Details and commit hashes are in
-  the plan's Progress table.
+  1 won't do (per-provider effort clamping). All open review issues are
+  fixed. Details, commit hashes and what is still open are in the plan's
+  Progress section.
 - **Also done:** Anthropic tool input streams as the model writes it
   (`eager_input_streaming`), and "thinking off" maps per Claude 5 model:
 
@@ -89,40 +90,30 @@ Checks:
   | Haiku 5.5 / 4.5 | ok | rejected |
   | Opus 5.5, Fable 5.2 | rejected | rejected (cannot turn off) |
 
-- **Fork tests:** 1362 passing on `main`.
-- **Upstream:** nothing is upstreamed yet. The fork's `main` is upstream
-  `9ba5917` plus the port commits.
+- **Fork:** `./runtests` passes (1393 tests). `main` is merged with upstream
+  `main` (351e25b). Nothing is upstreamed yet.
+- **OpenRouter:** the provider is on the fork's `feat/openrouter-provider`
+  branch, not in `main`.
 - **App:** chat with sidebar and search, resizable workspace panel for
   artifacts and files, collapsible "Working for …" trace with live steps and
   a "Thinking" line between steps, approvals, charts, live artifact previews.
 
-Open issues from review:
-
-- Steering messages emit no event.
-- `DurableAgent` calls `tool_approval` twice, redoes a summary call on replay
-  and has no mid-stream retry.
-- `StreamEnd.message` holds the tool call before repair.
-- A resumed run repeats turn numbers.
-- Before-output and mid-stream retries have separate budgets (worst case 9
-  model calls for one turn).
-- Strict schemas have no live-provider test.
-- Not built: per-turn timeout, `context_breakdown`, UI `source-url` parts,
-  MCP elicitation, sandbox `spawn`, built-in middlewares,
-  `toolCallConcurrency`.
-
 ## What to pick up next
 
-1. Split the fork's `main` into the upstream PRs listed in plan section 7,
-   rebased on current upstream `main`, with the breaking changes called out
-   (Progress section).
-2. Fix the open review issues above.
+Start with `docs/handoff-prompt.md`: it is a ready prompt for an agent that
+continues the 1-to-1 sync with the TypeScript SDK (full parity audit, then
+gaps by priority). Known work:
+
+1. Split the fork's `main` into upstream PRs (plan section 7), rebased on
+   current upstream `main`, with the breaking changes called out.
+2. The open items in the plan's Progress section (MCP elicitation,
+   `steering-message` UI chunks, source documents, `DurableAgent` turn
+   timeout and retry budget).
 3. PR 21 (sandbox tools and permission modes) once upstream #341 lands, or
    build it on our side.
-4. Close the remaining TypeScript gaps: per-turn timeout, tool concurrency,
-   built-in middlewares, `source-url` parts, MCP elicitation.
-5. Merge `feat/openrouter-provider` into the fork if we want it in `main`.
+4. Merge `feat/openrouter-provider` into the fork if we want it in `main`.
 
-When you finish an item, update the plan's Progress table and this Status
+When you finish an item, update the plan's Progress section and this Status
 section in the same change.
 
 ## Gotchas

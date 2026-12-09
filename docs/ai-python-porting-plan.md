@@ -15,12 +15,14 @@ Things marked **verified** were run or read in this session. Things marked
 ## Progress
 
 Updated 2026-12-09. All work is on `main` of the fork
-(github.com/fuadnafiz98/ai-python), pushed; nothing is upstreamed yet. Two
-commits outside this table also landed: d2b208f (Anthropic tool input
-streams as it is written) and 1fcc317 (thinking off per Claude 5 model).
-Of 27 PRs: 24 done,
-1 partial, 0 to do, 1 deferred,
-1 won't do.
+(github.com/fuadnafiz98/ai-python), pushed, and merged with upstream `main`
+up to 351e25b; nothing is upstreamed yet. Commits outside this table:
+d2b208f (Anthropic tool input streams as it is written), 1fcc317 (thinking
+off per Claude 5 model), 8a1c489 (`Agent.TOOL_CONCURRENCY`), f9b20e4
+(`StreamEnd` holds the repaired tool call), 58b84f2 (turn numbers continue
+on resume), 67a326f, ff8d61e, f65fdf0 (`DurableAgent`: one approval call,
+summary through the streamer, mid-stream retry). Of 27 PRs: 24 done,
+1 partial, 0 to do, 1 deferred, 1 won't do.
 
 | # | PR | Status | Commits and notes |
 |---|---|---|---|
@@ -31,47 +33,55 @@ Of 27 PRs: 24 done,
 | 5 | Add `TurnStart` / `TurnEnd` and `on_events` | done | 05920cd (no `on_events` helper: the event stream is enough) |
 | 6 | Add `prepare_turn` and run `state` | done | 1a6574c |
 | 7 | Add stream and tool timeouts | done | cc7fa7e, dc88bec |
-| 8 | Add run and turn timeouts; keep the partial turn | done | fa2400f, 70d94a7, fbbbafb, 591ae95 (`total` timeout; interrupted turn kept; no `turn` timeout) |
+| 8 | Add run and turn timeouts; keep the partial turn | done | fa2400f, 70d94a7, fbbbafb, 591ae95, 092681c (`total` and `turn` timeouts; interrupted turn kept; `DurableAgent` ignores `turn`) |
 | 9 | Retry model calls that fail before output | done | cc7fa7e, 70d94a7 |
-| 10 | Retry mid-stream failures with `Retry` | done | 90396cd (only before any tool starts) |
+| 10 | Retry mid-stream failures with `Retry` | done | 90396cd, de03bc4 (only before any tool starts; one budget per turn) |
 | 11 | Add `repair_tool_call` | done | 6d1348e |
-| 12 | Add strict tool schemas | done | f075b59, 6c3c54a |
-| 13 | Add `ai.wrap_model` and middleware | done | 35dbd27 (no built-ins) |
-| 14 | Add `ai.history`: prune, estimate, breakdown | done | 3b1d0a3 (`prune`, `estimate_tokens`; no `context_breakdown`) |
+| 12 | Add strict tool schemas | done | f075b59, 6c3c54a, 58d8b35, 71e7ec0 (wire-format tests for Anthropic and OpenAI) |
+| 13 | Add `ai.wrap_model` and middleware | done | 35dbd27, 66abe56 (built-ins: `DefaultParams`, `ExtractReasoning`, `ExtractJson`; no simulate-streaming) |
+| 14 | Add `ai.history`: prune, estimate, breakdown | done | 3b1d0a3, 0f5dd4f (`prune`, `estimate_tokens`, `context_breakdown` in `ai.providers.history_utils`) |
 | 15 | Clamp reasoning effort per provider | won't do | per-model level lists go stale; providers pass the value through |
 | 16 | Add `tool_approval` policy | done | bcebf6f (no modes) |
-| 17 | Add `ai.Steering` | done | e151e6b (no outcomes) |
+| 17 | Add `ai.Steering` | done | e151e6b, b4d5623 (no outcomes; `SteeringMessage` event) |
 | 18 | Move `compact` into core | done | 15d543b, 2410c73 (`ai.agents.compact`, called from `prepare_turn`) |
 | 19 | Add `ai.Budget` and `ai.cost` | done | 366cab0 |
-| 20 | Add `ai.sandbox` protocol and `LocalSandbox` | done | 071cdf4, 2410c73 (no `spawn`) |
+| 20 | Add `ai.sandbox` protocol and `LocalSandbox` | done | 071cdf4, 2410c73, c0bedc1 (`spawn` with stdin and streamed output) |
 | 21 | Sandbox tools and permission modes in `ai.harness` | deferred | needs #341 |
-| 22 | Emit UI data parts, metadata and error text | done | eb895a9 + review fixes (`ai.emit_data`, `message_metadata=`, `on_error=`; no sources) |
+| 22 | Emit UI data parts, metadata and error text | done | eb895a9 + review fixes (`ai.emit_data`, `message_metadata=`, `on_error=`); fd1b132, cf2ce99: `source-url` parts from search results (http(s) only) |
 | 23 | MCP client object, resources and prompts | done | 8db1387 (`connect_*` give the `mcp` session; `get_prompt`, `read_resource`) |
 | 24 | MCP SSE transport, auth and retries | done | fd7f2d4 (`get_sse_tools`, `auth=`, connection key covers headers/env/cwd; no transport retries) |
 | 25 | MCP elicitation through hooks; rich tool results | partial | fd7f2d4: rich results; elicitation deferred (hook ids must be stable across resume) |
 | 26 | Add `ai.checkpoint` with memory and SQLite | done | cd7544b (`Checkpointer` protocol, memory and SQLite, `saving()`) |
 | 27 | Add resumable UI streams | done | 926da65 (`detach`, `StreamStore`, `MemoryStreamStore`) |
 
-**Reviews.** Fable reviewed the work five times (`docs/reviews/`:
-`review-phase0-1.md` to `review-phase4-5.md`). Every blocker and should-fix item is fixed. Still
-open:
+**Reviews.** Five review passes (`docs/reviews/`). Every blocker and
+should-fix item is fixed, and the open items from those passes were fixed on
+2026-12-09. Still open:
 
-- Steering messages emit no event (documented).
-- `DurableAgent` calls `tool_approval` twice, redoes a summary call on
-  replay, and has no mid-stream retry.
-- `StreamEnd.message` holds the tool call before repair.
-- No live-provider or wire-format test for strict schemas.
-- A resumed run repeats turn numbers (documented on `TurnStart.turn`).
-- Mid-stream and before-output retries have separate budgets (worst case
-  9 model calls for one turn with defaults).
-- Not built: `turn` timeout, `context_breakdown`, UI `source-url` parts,
-  MCP elicitation.
+- MCP elicitation (PR 25). Blocked on design: over stdio/HTTP a server's
+  elicitation request does not say which tool call asked, pooled connections
+  are shared, `HookDeferredException` inside a tool becomes an error result
+  (needs a core-loop change), and the 30 s MCP tool timeout would expire
+  while a person answers. mcp 2.1.1 `call_tool(..., allow_input_required=True)`
+  solves the first two for servers on the 2026-07-28 protocol.
+- UI `steering-message` chunks are not sent: inbound conversion cannot read
+  them back yet; add both together.
+- No `source-document` parts (providers' document citations are not kept),
+  and Gateway `source` stream parts are still dropped.
+- No simulate-streaming middleware (middleware only wraps streaming here).
+- `DurableAgent`: no `turn` timeout; its streamer's before-output retries
+  still have their own budget; durable summaries need
+  `compact(..., generate=self.generate)` in `prepare_turn`.
 
 **Breaking changes to call out in PRs.** A lone error inside an
 `ExceptionGroup` is unwrapped; runs stop after 20 turns by default;
 Anthropic `input_tokens` include cache writes; MCP tool timeouts are
 `TimeoutError`; `StreamStart` is sent later; new agent event kinds
-(`turn_start`, `turn_end`, `data`) reach exhaustive `match` statements.
+(`turn_start`, `turn_end`, `data`, `steering_message`) reach exhaustive
+`match` statements; turn numbers continue from the history on resume;
+`MAX_RETRIES` is one budget per turn and retries open new turn spans;
+`Context.time_left` includes the turn deadline; `Sandbox` has a required
+`spawn`; strict schemas keep `Optional` fields as one `anyOf`.
 
 **Decisions taken.** The fork owner decides the section 10 questions. Fix
 commits get squashed into their feature before each upstream PR.
